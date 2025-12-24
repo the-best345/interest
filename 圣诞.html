@@ -1,0 +1,457 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>圣诞烟花秀 | 狂欢祝福版</title>
+    <link href="https://fonts.googleapis.com/css2?family=Mountains+of+Christmas:wght@400;700&family=Noto+Sans+SC:wght@300;400;700;900&display=swap" rel="stylesheet">
+    <style>
+        /* --- CSS 变量 --- */
+        :root {
+            --glass-bg: rgba(20, 20, 30, 0.6);
+            --glass-border: rgba(255, 255, 255, 0.1);
+        }
+
+        /* --- 全局重置 --- */
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            font-family: 'Noto Sans SC', sans-serif;
+            background: radial-gradient(circle at bottom, #1b2735 0%, #090a0f 100%);
+            color: #fff;
+            line-height: 1.6;
+            min-height: 100vh;
+            overflow: hidden; /* 防止滚动条出现 */
+            display: flex;
+            flex-direction: column;
+            user-select: none;
+            -webkit-user-select: none;
+            -webkit-touch-callout: none;
+            touch-action: none; 
+        }
+
+        /* --- 烟花 Canvas --- */
+        #fireworks-canvas {
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            z-index: 1;
+            cursor: crosshair;
+        }
+
+        /* --- 雪花 --- */
+        .snowflake {
+            color: rgba(255,255,255,0.8);
+            font-size: 1em;
+            position: fixed;
+            top: -10%; z-index: 2;
+            pointer-events: none;
+            animation: snowFall linear infinite;
+        }
+        @keyframes snowFall { 0% { top: -10%; } 100% { top: 110%; } }
+
+        /* --- 弹幕容器 (核心升级区) --- */
+        #barrage-container {
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            pointer-events: none;
+            z-index: 20;
+            overflow: hidden;
+        }
+
+        .barrage-item {
+            position: absolute;
+            white-space: nowrap;
+            font-weight: 900; /* 粗体 */
+            text-shadow: 2px 2px 0px #000, -1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000, 1px 1px 0 #000; /* 强描边，保证在任何背景下可见 */
+            opacity: 0;
+            will-change: transform, opacity;
+        }
+
+        /* --- 主 UI --- */
+        .container { 
+            position: relative; z-index: 10; 
+            max-width: 700px; margin: 0 auto; padding: 15px; width: 100%;
+            display: flex; flex-direction: column; justify-content: space-between; min-height: 100vh;
+            pointer-events: none; /* 让点击穿透 */
+        }
+        .pointer-events-auto { pointer-events: auto; }
+
+        .hero { text-align: center; margin-top: 20px; }
+        .hero h1 { 
+            font-family: 'Mountains of Christmas', cursive; 
+            font-size: 3rem; color: #fff; text-shadow: 0 0 15px rgba(255, 215, 0, 0.8); margin-bottom: 5px;
+        }
+        .hero p { color: #ddd; font-size: 0.9rem; letter-spacing: 1px; }
+
+        /* --- 玻璃拟态面板 --- */
+        .glass-panel {
+            background: var(--glass-bg);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid var(--glass-border);
+            border-radius: 20px;
+            padding: 15px;
+            margin-bottom: 20px;
+            box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.5);
+        }
+
+        .input-area { display: flex; gap: 8px; margin-bottom: 10px; }
+        input[type="text"] {
+            flex: 1; padding: 10px 15px; border-radius: 20px; border: none;
+            background: rgba(255,255,255,0.9); color: #333; outline: none; font-size: 0.95rem;
+        }
+        button.send-btn {
+            background: linear-gradient(45deg, #ff9a9e 0%, #fecfef 99%, #fecfef 100%); 
+            color: #d6336c; border: none; padding: 8px 20px; border-radius: 20px;
+            cursor: pointer; font-weight: bold; font-size: 0.9rem;
+            box-shadow: 0 4px 10px rgba(255, 107, 107, 0.4);
+        }
+
+        .history-wall-title { font-size: 0.8rem; color: rgba(255,255,255,0.6); margin-bottom: 5px; }
+        .wall-content { max-height: 100px; overflow-y: auto; scrollbar-width: none; }
+        .wall-content::-webkit-scrollbar { display: none; }
+        .wall-item { font-size: 0.8rem; padding: 4px 0; color: rgba(255,255,255,0.85); border-bottom: 1px solid rgba(255,255,255,0.1); }
+
+        /* =========================================
+           🚀 10种炫酷弹幕动画定义
+           ========================================= */
+
+        /* 1. 经典横飞 (左->右) */
+        @keyframes flyRight {
+            0% { transform: translateX(-100vw) scale(0.8); opacity: 0; }
+            10% { opacity: 1; }
+            100% { transform: translateX(100vw) scale(1.1); opacity: 0; }
+        }
+
+        /* 2. 垂直上升 (下->上) */
+        @keyframes flyUp {
+            0% { transform: translateY(100vh) scale(0.9); opacity: 0; }
+            10% { opacity: 1; }
+            100% { transform: translateY(-20vh) scale(1.2); opacity: 0; }
+        }
+
+        /* 3. 心跳放大 (原地) */
+        @keyframes heartbeat {
+            0% { transform: translate(-50%, -50%) scale(0); opacity: 0; left: 50%; top: 50%; }
+            15% { opacity: 1; transform: translate(-50%, -50%) scale(1.5); }
+            25% { transform: translate(-50%, -50%) scale(1.2); }
+            35% { transform: translate(-50%, -50%) scale(1.5); }
+            100% { opacity: 0; transform: translate(-50%, -50%) scale(3); }
+        }
+
+        /* 4. 旋转螺旋入场 */
+        @keyframes spiralIn {
+            0% { transform: translate(-50%, -50%) rotate(0deg) scale(0); opacity: 0; left: 50%; top: 50%; }
+            20% { opacity: 1; }
+            100% { transform: translate(-200%, -200%) rotate(360deg) scale(1); opacity: 0; left: 50%; top: 50%; }
+        }
+
+        /* 5. 对角线斜飞 (左下->右上) */
+        @keyframes diagonalUp {
+            0% { transform: translate(-20vw, 110vh) rotate(-10deg); opacity: 0; }
+            10% { opacity: 1; }
+            100% { transform: translate(120vw, -20vh) rotate(10deg); opacity: 0; }
+        }
+
+        /* 6. 摇摆穿梭 (正弦波) */
+        @keyframes waveFly {
+            0% { transform: translateX(-100vw) translateY(0); opacity: 0; }
+            10% { opacity: 1; }
+            25% { transform: translateX(-50vw) translateY(-50px); }
+            50% { transform: translateX(0vw) translateY(50px); }
+            75% { transform: translateX(50vw) translateY(-50px); }
+            100% { transform: translateX(100vw) translateY(0); opacity: 0; }
+        }
+
+        /* 7. 弹跳入场 */
+        @keyframes bounceIn {
+            0% { transform: scale(0.3) translate(-50%, -50%); opacity: 0; left: 50%; top: 80%; }
+            20% { transform: scale(1.1) translate(-50%, -50%); opacity: 1; }
+            40% { transform: scale(0.9) translate(-50%, -50%); }
+            60% { transform: scale(1.03) translate(-50%, -50%); }
+            80% { transform: scale(0.97) translate(-50%, -50%); }
+            100% { transform: scale(3) translate(-50%, -80%); opacity: 0; }
+        }
+
+        /* 8. 倒计时缩放 */
+        @keyframes zoomFlash {
+            0% { transform: translate(-50%, -50%) scale(5); opacity: 0; left: 50%; top: 50%; }
+            20% { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+            80% { transform: translate(-50%, -50%) scale(1.2); opacity: 1; }
+            100% { transform: translate(-50%, -50%) scale(0.5); opacity: 0; }
+        }
+
+        /* 9. 椭圆轨道 */
+        @keyframes orbit {
+            0% { transform: rotate(0deg) translateX(300px) rotate(0deg); opacity: 0; left: 50%; top: 50%; }
+            20% { opacity: 1; }
+            100% { transform: rotate(360deg) translateX(300px) rotate(-360deg); opacity: 0; left: 50%; top: 50%; }
+        }
+
+        /* 10. 淡入飘走 */
+        @keyframes floatAway {
+            0% { transform: translate(-50%, -50%) scale(0.8); opacity: 0; left: 50%; top: 50%; }
+            20% { opacity: 1; }
+            100% { transform: translate(-50%, -150%) scale(1); opacity: 0; left: 50%; top: 50%; }
+        }
+
+        /* 手机适配 */
+        @media (max-width: 600px) {
+            .hero h1 { font-size: 2.2rem; }
+            .wall-content { max-height: 80px; }
+        }
+    </style>
+</head>
+<body>
+
+    <canvas id="fireworks-canvas"></canvas>
+    <div class="snowflakes" id="snow-container"></div>
+    <div id="barrage-container"></div>
+
+    <div class="container">
+        <header class="pointer-events-auto">
+            <div class="hero">
+                <h1>✨ 圣诞狂欢 ✨</h1>
+                <p>满屏祝福，点击长按放烟花！</p>
+            </div>
+        </header>
+
+        <div style="flex:1"></div>
+
+        <div class="glass-panel pointer-events-auto">
+            <div class="input-area">
+                <input type="text" id="wish-input" placeholder="写下祝福... (匿名记录)">
+                <button class="send-btn" id="send-btn">发送</button>
+            </div>
+            <div class="history-wall-title">📜 实时祝福墙</div>
+            <div class="wall-content" id="wall-content">
+                <div class="wall-item" style="text-align:center; padding:10px;">点击屏幕感受氛围</div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        /* =========================================
+           1. 烟花引擎
+           ========================================= */
+        const canvas = document.getElementById('fireworks-canvas');
+        const ctx = canvas.getContext('2d');
+        let fireworks = [], particles = [];
+        let canvasWidth, canvasHeight;
+        let isMouseDown = false, autoLaunchTimer = null, mouseX = 0, mouseY = 0;
+
+        function resizeCanvas() {
+            canvasWidth = window.innerWidth; canvasHeight = window.innerHeight;
+            canvas.width = canvasWidth; canvas.height = canvasHeight;
+        }
+        window.addEventListener('resize', resizeCanvas); resizeCanvas();
+        function random(min, max) { return Math.random() * (max - min) + min; }
+
+        class Firework {
+            constructor(tx, ty) {
+                this.x = canvasWidth / 2; this.y = canvasHeight; this.tx = tx; this.ty = ty;
+                this.coordinates = []; for(let i=0;i<3;i++) this.coordinates.push([this.x, this.y]);
+                this.angle = Math.atan2(ty - this.y, tx - this.x);
+                this.speed = 2; this.acceleration = 1.05; this.brightness = random(50, 70);
+            }
+            update(index) {
+                this.coordinates.pop(); this.coordinates.unshift([this.x, this.y]);
+                this.speed *= this.acceleration;
+                this.x += Math.cos(this.angle) * this.speed;
+                this.y += Math.sin(this.angle) * this.speed;
+                if (this.y <= this.ty || this.x <= 0 || this.x >= canvasWidth) {
+                    createParticles(this.x, this.y); fireworks.splice(index, 1);
+                }
+            }
+            draw() {
+                ctx.beginPath();
+                ctx.moveTo(this.coordinates[2][0], this.coordinates[2][1]);
+                ctx.lineTo(this.x, this.y);
+                ctx.strokeStyle = 'hsl(' + random(0, 360) + ', 100%, ' + this.brightness + '%)';
+                ctx.stroke();
+            }
+        }
+
+        class Particle {
+            constructor(x, y) {
+                this.x = x; this.y = y;
+                this.coordinates = []; for(let i=0;i<5;i++) this.coordinates.push([this.x, this.y]);
+                this.angle = random(0, Math.PI * 2);
+                this.speed = random(1, 10);
+                this.friction = 0.95; this.gravity = 1;
+                this.hue = random(0, 360); this.brightness = random(50, 80);
+                this.alpha = 1; this.decay = random(0.015, 0.03);
+            }
+            update(index) {
+                this.coordinates.pop(); this.coordinates.unshift([this.x, this.y]);
+                this.speed *= this.friction;
+                this.x += Math.cos(this.angle) * this.speed;
+                this.y += Math.sin(this.angle) * this.speed + this.gravity;
+                this.alpha -= this.decay;
+                if (this.alpha <= this.decay) particles.splice(index, 1);
+            }
+            draw() {
+                ctx.beginPath();
+                ctx.moveTo(this.coordinates[4][0], this.coordinates[4][1]);
+                ctx.lineTo(this.x, this.y);
+                ctx.strokeStyle = 'hsla(' + this.hue + ', 100%, ' + this.brightness + '%, ' + this.alpha + ')';
+                ctx.stroke();
+            }
+        }
+
+        function createParticles(x, y) {
+            for(let i=0; i<40; i++) particles.push(new Particle(x, y));
+        }
+
+        function loop() {
+            requestAnimationFrame(loop);
+            ctx.globalCompositeOperation = 'destination-out';
+            ctx.fillStyle = 'rgba(0, 0, 0, 0.5)'; ctx.fillRect(0, 0, canvasWidth, canvasHeight);
+            ctx.globalCompositeOperation = 'lighter';
+            let i = fireworks.length; while(i--) { fireworks[i].draw(); fireworks[i].update(i); }
+            let j = particles.length; while(j--) { particles[j].draw(); particles[j].update(j); }
+            if(Math.random() < 0.05) { // 自动烟花
+                fireworks.push(new Firework(random(100, canvasWidth-100), random(50, canvasHeight/2)));
+            }
+        }
+        loop();
+
+        /* =========================================
+           2. 交互控制
+           ========================================= */
+        function launchFirework(x, y) { fireworks.push(new Firework(x, y)); }
+        function handleStart(e) {
+            if (e.target.tagName === 'INPUT' || e.target.tagName === 'BUTTON' || e.target.closest('.glass-panel')) return;
+            isMouseDown = true;
+            const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+            const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+            mouseX = clientX; mouseY = clientY;
+            launchFirework(mouseX, mouseY);
+            autoLaunchTimer = setInterval(() => {
+                launchFirework(mouseX + random(-30, 30), mouseY + random(-30, 30));
+            }, 80);
+        }
+        function handleMove(e) {
+            if (!isMouseDown) return;
+            const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+            const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+            mouseX = clientX; mouseY = clientY;
+        }
+        function handleEnd() {
+            isMouseDown = false;
+            if (autoLaunchTimer) { clearInterval(autoLaunchTimer); autoLaunchTimer = null; }
+        }
+        document.addEventListener('mousedown', handleStart);
+        document.addEventListener('mousemove', handleMove);
+        document.addEventListener('mouseup', handleEnd);
+        document.addEventListener('touchstart', handleStart, {passive: false});
+        document.addEventListener('touchmove', (e) => { if(isMouseDown) e.preventDefault(); handleMove(e); }, {passive: false});
+        document.addEventListener('touchend', handleEnd);
+
+        /* =========================================
+           3. 狂欢弹幕系统
+           ========================================= */
+        
+        // 动画名称列表 (对应CSS中的10种)
+        const animations = [
+            'flyRight', 'flyUp', 'heartbeat', 'spiralIn', 'diagonalUp', 
+            'waveFly', 'bounceIn', 'zoomFlash', 'orbit', 'floatAway'
+        ];
+
+        let allWishes = ["🎄圣诞快乐", "🎅好运来", "❄️平安喜乐", "🦌心想事成", "🔥暖洋洋", "✨暴富", "🍬甜甜蜜蜜"];
+        const stored = localStorage.getItem('christmas_wishes_history');
+        if (stored) try { allWishes = allWishes.concat(JSON.parse(stored)); } catch(e){}
+
+        const barrageContainer = document.getElementById('barrage-container');
+
+        function createBarrage(text) {
+            const el = document.createElement('div');
+            el.innerText = text;
+            el.className = 'barrage-item';
+            
+            // 随机样式
+            el.style.color = `hsl(${random(0, 360)}, 100%, 75%)`;
+            el.style.fontSize = random(1.2, 2.2) + 'rem';
+            el.style.zIndex = random(20, 50); // 随机层级，增加立体感
+            
+            // 随机倾斜
+            if (Math.random() > 0.7) el.style.transform = `rotate(${random(-10, 10)}deg)`;
+
+            // 随机动画
+            const animName = animations[Math.floor(Math.random() * animations.length)];
+            const duration = random(4, 10) + 's';
+            
+            el.style.animationName = animName;
+            el.style.animationDuration = duration;
+            el.style.animationTimingFunction = Math.random() > 0.5 ? 'ease-out' : 'linear';
+            el.style.animationFillMode = 'forwards';
+
+            barrageContainer.appendChild(el);
+            
+            // 清理 DOM
+            setTimeout(() => el.remove(), parseFloat(duration) * 1000);
+        }
+
+        // 核心：高频率循环
+        setInterval(() => {
+            // 每次循环尝试发送多条弹幕，营造拥挤感
+            const count = Math.floor(random(1, 4)); // 每次随机 1-3 条
+            for(let i=0; i<count; i++) {
+                setTimeout(() => {
+                    createBarrage(allWishes[Math.floor(Math.random() * allWishes.length)]);
+                }, i * 100); // 错开发送时间
+            }
+        }, 300); // 300ms 发射一次，极高频率
+
+        /* =========================================
+           4. 输入与墙
+           ========================================= */
+        const wishInput = document.getElementById('wish-input');
+        const sendBtn = document.getElementById('send-btn');
+        const wallContent = document.getElementById('wall-content');
+
+        function updateWall() {
+            const recent = allWishes.slice(-8).reverse();
+            wallContent.innerHTML = '';
+            recent.forEach(t => {
+                const d = document.createElement('div');
+                d.className = 'wall-item'; d.innerText = t;
+                wallContent.appendChild(d);
+            });
+        }
+
+        function handleSend() {
+            const text = wishInput.value.trim();
+            if (text) {
+                // 连发5条庆祝
+                for(let i=0; i<5; i++) createBarrage(text);
+                allWishes.push(text);
+                try { 
+                    const history = allWishes.filter(w => w.length > 1); 
+                    localStorage.setItem('christmas_wishes_history', JSON.stringify(history)); 
+                } catch(e){}
+                updateWall();
+                wishInput.value = '';
+                // 烟花庆祝
+                for(let i=0; i<8; i++) setTimeout(() => launchFirework(random(100, canvasWidth-100), random(50, canvasHeight/2)), i*100);
+            }
+        }
+        sendBtn.addEventListener('click', (e) => { e.stopPropagation(); handleSend(); });
+        wishInput.addEventListener('keypress', (e) => { if(e.key === 'Enter') handleSend(); });
+        updateWall();
+
+        /* =========================================
+           5. 雪花
+           ========================================= */
+        const snowContainer = document.getElementById('snow-container');
+        for(let i=0; i<30; i++) {
+            const f = document.createElement('div');
+            f.className = 'snowflake'; f.innerHTML = '❅';
+            f.style.left = random(0, 100) + 'vw';
+            f.style.animationDuration = random(3, 10) + 's';
+            f.style.opacity = random(0.5, 1);
+            snowContainer.appendChild(f);
+        }
+    </script>
+</body>
+</html>
